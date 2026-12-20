@@ -6,41 +6,94 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-val versionPropsFile = file("version.properties")
-val versionProps = Properties()
+abstract class ReadVersionTask : DefaultTask() {
+    @get:Internal
+    abstract val versionPropsFile: RegularFileProperty
 
-if (versionPropsFile.canRead()) {
-    versionPropsFile.inputStream().use { versionProps.load(it) }
-} else {
-    versionProps["VERSION_MAJOR"] = "1"
-    versionProps["VERSION_MINOR"] = "2"
-    versionProps["VERSION_PATCH"] = "4"
-    versionProps["VERSION_CODE"] = "4"
+    @get:OutputFile
+    abstract val resolvedVersionFile: RegularFileProperty
+
+    init {
+        outputs.upToDateWhen { false }
+    }
+
+    @TaskAction
+    fun read() {
+        val props = Properties()
+        val sourceFile = versionPropsFile.get().asFile
+        if (sourceFile.canRead()) {
+            sourceFile.inputStream().use { props.load(it) }
+        }
+        val major = props.getProperty("VERSION_MAJOR")?.trim()?.ifEmpty { null } ?: "1"
+        val minor = props.getProperty("VERSION_MINOR")?.trim()?.ifEmpty { null } ?: "2"
+        val patch = props.getProperty("VERSION_PATCH")?.trim()?.ifEmpty { null } ?: "4"
+        val code = props.getProperty("VERSION_CODE")?.trim()?.ifEmpty { null } ?: "4"
+        props.setProperty("VERSION_MAJOR", major)
+        props.setProperty("VERSION_MINOR", minor)
+        props.setProperty("VERSION_PATCH", patch)
+        props.setProperty("VERSION_CODE", code)
+
+        val outFile = resolvedVersionFile.get().asFile
+        outFile.parentFile?.mkdirs()
+        outFile.outputStream().use { props.store(it, "Current version") }
+    }
 }
 
-// Check if current build tasks target a release build or version increment
-val isBuildingApk = gradle.startParameter.taskNames.any { task ->
-    task.contains("assembleRelease", ignoreCase = true) ||
-    task.contains("bundleRelease", ignoreCase = true) ||
-    task.contains("incrementVersion", ignoreCase = true) ||
-    task.equals("assemble", ignoreCase = true) ||
-    task.endsWith(":assemble", ignoreCase = true)
+abstract class IncrementVersionTask : DefaultTask() {
+    @get:Internal
+    abstract val versionPropsFile: RegularFileProperty
+
+    @get:OutputFile
+    abstract val resolvedVersionFile: RegularFileProperty
+
+    init {
+        outputs.upToDateWhen { false }
+    }
+
+    @TaskAction
+    fun increment() {
+        val props = Properties()
+        val sourceFile = versionPropsFile.get().asFile
+        if (sourceFile.canRead()) {
+            sourceFile.inputStream().use { props.load(it) }
+        }
+        val major = props.getProperty("VERSION_MAJOR")?.trim()?.toIntOrNull() ?: 1
+        val minor = props.getProperty("VERSION_MINOR")?.trim()?.toIntOrNull() ?: 2
+        val nextPatch = (props.getProperty("VERSION_PATCH")?.trim()?.toIntOrNull() ?: 4) + 1
+        val nextCode = (props.getProperty("VERSION_CODE")?.trim()?.toIntOrNull() ?: 4) + 1
+
+        props.setProperty("VERSION_MAJOR", major.toString())
+        props.setProperty("VERSION_MINOR", minor.toString())
+        props.setProperty("VERSION_PATCH", nextPatch.toString())
+        props.setProperty("VERSION_CODE", nextCode.toString())
+
+        sourceFile.parentFile?.mkdirs()
+        sourceFile.outputStream().use { props.store(it, "Updated by incrementVersion task") }
+
+        val outFile = resolvedVersionFile.get().asFile
+        outFile.parentFile?.mkdirs()
+        outFile.outputStream().use { props.store(it, "Resolved release version") }
+
+        logger.lifecycle("Version updated to: $major.$minor.$nextPatch (Code: $nextCode)")
+    }
 }
 
-var vMajor = versionProps["VERSION_MAJOR"].toString().toInt()
-var vMinor = versionProps["VERSION_MINOR"].toString().toInt()
-var vPatch = versionProps["VERSION_PATCH"].toString().toInt()
-var vCode = versionProps["VERSION_CODE"].toString().toInt()
+val versionPropsSourceFile = layout.projectDirectory.file("version.properties")
 
-if (isBuildingApk) {
-    vPatch += 1
-    vCode += 1
-    versionProps["VERSION_PATCH"] = vPatch.toString()
-    versionProps["VERSION_CODE"] = vCode.toString()
-    versionPropsFile.outputStream().use { versionProps.store(it, null) }
+val incrementVersionTask = tasks.register<IncrementVersionTask>("incrementVersion") {
+    description = "Increments VERSION_PATCH and VERSION_CODE in version.properties"
+    group = "versioning"
+    versionPropsFile.set(versionPropsSourceFile)
+    resolvedVersionFile.set(layout.buildDirectory.file("generated/version/release.properties"))
 }
 
-val autoVersionName = "$vMajor.$vMinor.$vPatch"
+val readCurrentVersionTask = tasks.register<ReadVersionTask>("readCurrentVersion") {
+    description = "Reads current version values from version.properties without incrementing"
+    group = "versioning"
+    versionPropsFile.set(versionPropsSourceFile)
+    resolvedVersionFile.set(layout.buildDirectory.file("generated/version/current.properties"))
+    mustRunAfter(incrementVersionTask)
+}
 
 android {
     namespace = "com.example.ministoreapp"
@@ -59,8 +112,7 @@ android {
         applicationId = "com.example.ministoreapp"
         minSdk = 24
         targetSdk = 35
-        versionCode = vCode
-        versionName = autoVersionName
+        // Version values are supplied per-variant via androidComponents below.
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -121,20 +173,31 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
 }
 
-tasks.register("incrementVersion") {
-    description = "Increments VERSION_PATCH and VERSION_CODE in version.properties"
-    group = "versioning"
-    doLast {
-        val propFile = file("version.properties")
-        if (propFile.canRead()) {
-            val props = Properties()
-            propFile.inputStream().use { props.load(it) }
-            val currentPatch = props["VERSION_PATCH"].toString().toIntOrNull() ?: 0
-            val currentCode = props["VERSION_CODE"].toString().toIntOrNull() ?: 0
-            props["VERSION_PATCH"] = (currentPatch + 1).toString()
-            props["VERSION_CODE"] = (currentCode + 1).toString()
-            propFile.outputStream().use { props.store(it, "Updated by incrementVersion task") }
-            println("Version updated to: ${props["VERSION_MAJOR"]}.${props["VERSION_MINOR"]}.${props["VERSION_PATCH"]} (Code: ${props["VERSION_CODE"]})")
+androidComponents {
+    onVariants { variant ->
+        val versionFileProvider = if (variant.buildType == "release") {
+            incrementVersionTask.flatMap { it.resolvedVersionFile }
+        } else {
+            readCurrentVersionTask.flatMap { it.resolvedVersionFile }
+        }
+        variant.outputs.forEach { output ->
+            output.versionCode.set(
+                versionFileProvider.map { file ->
+                    val props = Properties()
+                    file.asFile.inputStream().use { props.load(it) }
+                    props.getProperty("VERSION_CODE")?.trim()?.toIntOrNull() ?: 4
+                }
+            )
+            output.versionName.set(
+                versionFileProvider.map { file ->
+                    val props = Properties()
+                    file.asFile.inputStream().use { props.load(it) }
+                    val major = props.getProperty("VERSION_MAJOR")?.trim() ?: "1"
+                    val minor = props.getProperty("VERSION_MINOR")?.trim() ?: "2"
+                    val patch = props.getProperty("VERSION_PATCH")?.trim() ?: "4"
+                    "$major.$minor.$patch"
+                }
+            )
         }
     }
 }

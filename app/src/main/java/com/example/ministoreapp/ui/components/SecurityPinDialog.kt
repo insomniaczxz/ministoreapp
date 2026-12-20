@@ -76,6 +76,10 @@ fun SecurityPinDialog(
                         }
                     },
                     label = { Text("6-Digit PIN") },
+                    trailingIcon = clearTrailingIcon(enteredPin) {
+                        enteredPin = ""
+                        errorMessage = null
+                    },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     shape = RoundedCornerShape(12.dp),

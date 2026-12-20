@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.example.ministoreapp.data.local.entities.CashierEntity
 import com.example.ministoreapp.data.local.entities.EventEntity
 import com.example.ministoreapp.ui.components.CashierVerificationDialog
+import com.example.ministoreapp.ui.components.clearTrailingIcon
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -254,38 +255,48 @@ fun EventsScreen(
             modifier = Modifier.padding(bottom = 8.dp)
         )
 
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            EventActionChip(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Default.ShoppingCart,
-                label = "Purchase",
-                iconColor = MaterialTheme.colorScheme.tertiary,
-                onClick = { activeModalType = "BUY" }
-            )
-            EventActionChip(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Default.Paid,
-                label = "Fund In/Out",
-                iconColor = MaterialTheme.colorScheme.primary,
-                onClick = { activeModalType = "FUND_TRANSFER" }
-            )
-            EventActionChip(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Default.TaskAlt,
-                label = "Task",
-                iconColor = Color(0xFF10B981),
-                onClick = { activeModalType = "TASK" }
-            )
-            EventActionChip(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Default.Info,
-                label = "Info",
-                iconColor = MaterialTheme.colorScheme.secondary,
-                onClick = { activeModalType = "INFO" }
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                EventActionChip(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Default.ShoppingCart,
+                    label = "Purchase",
+                    iconColor = MaterialTheme.colorScheme.tertiary,
+                    onClick = { activeModalType = "BUY" }
+                )
+                EventActionChip(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Default.Paid,
+                    label = "Fund Exchange",
+                    iconColor = MaterialTheme.colorScheme.primary,
+                    onClick = { activeModalType = "FUND_TRANSFER" }
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                EventActionChip(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Default.TaskAlt,
+                    label = "Task",
+                    iconColor = Color(0xFF10B981),
+                    onClick = { activeModalType = "TASK" }
+                )
+                EventActionChip(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Default.Info,
+                    label = "Info",
+                    iconColor = MaterialTheme.colorScheme.secondary,
+                    onClick = { activeModalType = "INFO" }
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(20.dp))
@@ -436,6 +447,7 @@ fun EventsScreen(
                             value = settlementNoteInput,
                             onValueChange = { settlementNoteInput = it },
                             label = { Text(if (isTask) "Completion Note (Optional)" else "Settlement Note") },
+                            trailingIcon = clearTrailingIcon(settlementNoteInput) { settlementNoteInput = "" },
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -503,13 +515,13 @@ fun EventActionChip(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -517,12 +529,12 @@ fun EventActionChip(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconColor,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(20.dp)
             )
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = label,
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -573,6 +585,10 @@ fun EventCardFeedItem(
 
                     if (event.description.isNotBlank()) {
                         Text(event.description, style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFE0B2))
+                    }
+
+                    if (event.cashierName.isNotBlank()) {
+                        Text("Processed by ${event.cashierName}", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFCC80))
                     }
 
                     Row(
@@ -643,6 +659,10 @@ fun EventCardFeedItem(
                         Text(event.details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
 
+                    if (event.cashierName.isNotBlank()) {
+                        Text("Handled by ${event.cashierName}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -654,7 +674,7 @@ fun EventCardFeedItem(
                         ) {
                             Icon(Icons.Default.TaskAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Mark Completed by", fontWeight = FontWeight.Bold)
+                            Text("MARK COMPLETED", fontWeight = FontWeight.Bold)
                         }
 
                         IconButton(onClick = onDeleteClick) {
@@ -703,9 +723,8 @@ fun EventCardFeedItem(
 
                     Text(
                         text = "Completed by ${event.settlementCashierName ?: "Cashier"}${if (event.settlementNote.isNullOrBlank()) "" else " (${event.settlementNote})"}",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline
                     )
                 }
             }
@@ -747,7 +766,7 @@ fun EventCardFeedItem(
             }
         }
 
-        // 5. FUND IN / OUT
+        // 5. FUND EXCHANGE
         event.type == "FUND_TRANSFER" && event.isSettled -> {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -763,7 +782,7 @@ fun EventCardFeedItem(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Default.Paid, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                            Text("Fund In/Out", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                            Text("Fund Exchange", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                         }
                         Text(relativeTimeStr, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                     }
@@ -848,6 +867,7 @@ fun PurchaseModal(
                         value = description,
                         onValueChange = { description = it },
                         label = { Text("Item Description") },
+                        trailingIcon = clearTrailingIcon(description) { description = "" },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
@@ -857,6 +877,7 @@ fun PurchaseModal(
                         onValueChange = { amountInput = it },
                         label = { Text("Total Amount (₱)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        trailingIcon = clearTrailingIcon(amountInput) { amountInput = "" },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
@@ -865,6 +886,7 @@ fun PurchaseModal(
                         value = details,
                         onValueChange = { details = it },
                         label = { Text("Additional Details (Optional)") },
+                        trailingIcon = clearTrailingIcon(details) { details = "" },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -917,7 +939,6 @@ fun FundsTransferModal(
     onCreate: (EventEntity) -> Unit
 ) {
     var transferType by remember { mutableStateOf("STORE CASH TO GCASH") }
-    var description by remember { mutableStateOf("") }
     var amountInput by remember { mutableStateOf("") }
     var details by remember { mutableStateOf("") }
     var verifiedCashier by remember { mutableStateOf<CashierEntity?>(null) }
@@ -937,39 +958,85 @@ fun FundsTransferModal(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text("Select Direction:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+
+                    Surface(
+                        onClick = { transferType = "STORE CASH TO GCASH" },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (transferType == "STORE CASH TO GCASH") MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) else Color.Transparent,
+                        border = BorderStroke(
+                            1.dp,
+                            if (transferType == "STORE CASH TO GCASH") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        FilterChip(
-                            selected = transferType == "STORE CASH TO GCASH",
-                            onClick = { transferType = "STORE CASH TO GCASH" },
-                            label = { Text("Store Cash ➔ GCash", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp)
-                        )
-                        FilterChip(
-                            selected = transferType == "GCASH TO STORE CASH",
-                            onClick = { transferType = "GCASH TO STORE CASH" },
-                            label = { Text("GCash ➔ Store Cash", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp)
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = transferType == "STORE CASH TO GCASH",
+                                onClick = { transferType = "STORE CASH TO GCASH" }
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Column {
+                                Text(
+                                    text = "Store Cash to GCash Cash",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "No more GCash Cash",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
 
-                    OutlinedTextField(
-                        value = description,
-                        onValueChange = { description = it },
-                        label = { Text("Transfer Purpose / Title") },
+                    Surface(
+                        onClick = { transferType = "GCASH TO STORE CASH" },
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
+                        color = if (transferType == "GCASH TO STORE CASH") MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) else Color.Transparent,
+                        border = BorderStroke(
+                            1.dp,
+                            if (transferType == "GCASH TO STORE CASH") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = transferType == "GCASH TO STORE CASH",
+                                onClick = { transferType = "GCASH TO STORE CASH" }
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Column {
+                                Text(
+                                    text = "GCash Cash to Store Cash",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "No more Store Cash",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
                     OutlinedTextField(
                         value = amountInput,
                         onValueChange = { amountInput = it },
                         label = { Text("Amount (₱)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        trailingIcon = clearTrailingIcon(amountInput) { amountInput = "" },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
@@ -978,6 +1045,7 @@ fun FundsTransferModal(
                         value = details,
                         onValueChange = { details = it },
                         label = { Text("Additional Details (Optional)") },
+                        trailingIcon = clearTrailingIcon(details) { details = "" },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1005,7 +1073,7 @@ fun FundsTransferModal(
             onDismiss = onDismiss,
             onVerified = { cashier ->
                 val amt = amountInput.toDoubleOrNull() ?: 0.0
-                val title = description.ifBlank { transferType }
+                val title = if (transferType == "STORE CASH TO GCASH") "Store Cash to GCash Cash" else "GCash Cash to Store Cash"
                 onCreate(
                     EventEntity(
                         type = "FUND_TRANSFER",
@@ -1052,6 +1120,7 @@ fun TaskModal(
                         value = description,
                         onValueChange = { description = it },
                         label = { Text("Task Title / What to Do") },
+                        trailingIcon = clearTrailingIcon(description) { description = "" },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
@@ -1060,6 +1129,7 @@ fun TaskModal(
                         value = details,
                         onValueChange = { details = it },
                         label = { Text("Note / Instructions (Optional)") },
+                        trailingIcon = clearTrailingIcon(details) { details = "" },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1132,6 +1202,7 @@ fun InfoModal(
                         value = description,
                         onValueChange = { description = it },
                         label = { Text("Title / Note Description") },
+                        trailingIcon = clearTrailingIcon(description) { description = "" },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
@@ -1140,6 +1211,7 @@ fun InfoModal(
                         value = details,
                         onValueChange = { details = it },
                         label = { Text("Additional Details (Optional)") },
+                        trailingIcon = clearTrailingIcon(details) { details = "" },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )

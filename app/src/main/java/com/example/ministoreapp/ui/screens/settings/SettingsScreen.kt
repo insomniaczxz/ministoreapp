@@ -67,7 +67,11 @@ import com.example.ministoreapp.domain.AppReleaseInfo
 import com.example.ministoreapp.domain.AppUpdateManager
 import com.example.ministoreapp.domain.PricingEngine
 import com.example.ministoreapp.ui.components.CashierVerificationDialog
+import com.example.ministoreapp.ui.components.clearTrailingIcon
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 import kotlin.math.roundToInt
 
@@ -950,6 +954,10 @@ fun AutoCompletableOutlinedTextField(
                 expanded = true
             },
             label = { Text(label) },
+            trailingIcon = clearTrailingIcon(value) {
+                onValueChange("")
+                expanded = false
+            },
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryEditable, true).fillMaxWidth(),
             singleLine = true
@@ -1282,11 +1290,12 @@ fun AddProductDialog(
                         value = baseName,
                         onValueChange = { baseName = it },
                         label = { Text("Base Product Name (Use * for position, e.g. * Mismo)") },
+                        trailingIcon = clearTrailingIcon(baseName) { baseName = "" },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
-                    OutlinedTextField(value = aliases, onValueChange = { aliases = it }, label = { Text("Aliases / Search Keywords (e.g. Coke, Soda)") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = aliases, onValueChange = { aliases = it }, label = { Text("Aliases / Search Keywords (e.g. Coke, Soda)") }, trailingIcon = clearTrailingIcon(aliases) { aliases = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AutoCompletableOutlinedTextField(value = brand, onValueChange = { brand = it }, label = "Brand", suggestions = brandSuggestions, modifier = Modifier.weight(1f))
@@ -1296,11 +1305,11 @@ fun AddProductDialog(
                     AutoCompletableOutlinedTextField(value = storeName, onValueChange = { storeName = it }, label = "Vendor / Supplier (e.g. Coke Panel)", suggestions = storeSuggestions)
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = unitSize, onValueChange = { unitSize = it }, label = { Text("Unit Size (1L / 65g)") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f), singleLine = true)
+                        OutlinedTextField(value = unitSize, onValueChange = { unitSize = it }, label = { Text("Unit Size (1L / 65g)") }, trailingIcon = clearTrailingIcon(unitSize) { unitSize = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f), singleLine = true)
                         AutoCompletableOutlinedTextField(value = containerType, onValueChange = { containerType = it }, label = "Container (Bottle/Sachet)", suggestions = containerSuggestions, modifier = Modifier.weight(1f))
                     }
 
-                    OutlinedTextField(value = variantsInput, onValueChange = { variantsInput = it }, label = { Text("Variants Tags (Coke, Sprite, Royal / Red, Blue)") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = variantsInput, onValueChange = { variantsInput = it }, label = { Text("Variants Tags (Coke, Sprite, Royal / Red, Blue)") }, trailingIcon = clearTrailingIcon(variantsInput) { variantsInput = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
 
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
@@ -1315,10 +1324,10 @@ fun AddProductDialog(
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AutoCompletableOutlinedTextField(value = wholesaleUnit, onValueChange = { wholesaleUnit = it }, label = "Wholesale Unit (Case/Box/Tie)", suggestions = wholesaleUnitSuggestions)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedTextField(value = wholesaleCostInput, onValueChange = { wholesaleCostInput = it }, label = { Text("Wholesale Cost (₱)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f), singleLine = true)
-                                    OutlinedTextField(value = itemsPerPackInput, onValueChange = { itemsPerPackInput = it }, label = { Text("Pcs per Pack") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f), singleLine = true)
+                                    OutlinedTextField(value = wholesaleCostInput, onValueChange = { wholesaleCostInput = it }, label = { Text("Wholesale Cost (₱)") }, trailingIcon = clearTrailingIcon(wholesaleCostInput) { wholesaleCostInput = "" }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f), singleLine = true)
+                                    OutlinedTextField(value = itemsPerPackInput, onValueChange = { itemsPerPackInput = it }, label = { Text("Pcs per Pack") }, trailingIcon = clearTrailingIcon(itemsPerPackInput) { itemsPerPackInput = "" }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f), singleLine = true)
                                 }
-                                OutlinedTextField(value = wholesaleMarkupInput, onValueChange = { wholesaleMarkupInput = it }, label = { Text("Wholesale Fixed Markup (+₱)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = wholesaleMarkupInput, onValueChange = { wholesaleMarkupInput = it }, label = { Text("Wholesale Fixed Markup (+₱)") }, trailingIcon = clearTrailingIcon(wholesaleMarkupInput) { wholesaleMarkupInput = "" }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 Text("Calculated Wholesale Price: ₱${wholesaleSellingPrice.roundToInt()}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1342,9 +1351,9 @@ fun AddProductDialog(
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Cost per Piece: ₱${computedRetailCost.roundToInt()}", fontWeight = FontWeight.SemiBold)
                                 if (!hasWholesale) {
-                                    OutlinedTextField(value = retailCostInput, onValueChange = { retailCostInput = it }, label = { Text("Cost per Piece (₱)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                    OutlinedTextField(value = retailCostInput, onValueChange = { retailCostInput = it }, label = { Text("Cost per Piece (₱)") }, trailingIcon = clearTrailingIcon(retailCostInput) { retailCostInput = "" }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 }
-                                OutlinedTextField(value = retailMarkupInput, onValueChange = { retailMarkupInput = it }, label = { Text("Retail Fixed Markup (+₱)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = retailMarkupInput, onValueChange = { retailMarkupInput = it }, label = { Text("Retail Fixed Markup (+₱)") }, trailingIcon = clearTrailingIcon(retailMarkupInput) { retailMarkupInput = "" }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 Text("Calculated Retail Price: ₱${retailSellingPrice.roundToInt()}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1358,6 +1367,7 @@ fun AddProductDialog(
                                             value = bundleQtyInput,
                                             onValueChange = { bundleQtyInput = it },
                                             label = { Text("Bundle Qty (e.g. 3)") },
+                                            trailingIcon = clearTrailingIcon(bundleQtyInput) { bundleQtyInput = "" },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                             shape = RoundedCornerShape(10.dp),
                                             modifier = Modifier.weight(1f),
@@ -1367,6 +1377,7 @@ fun AddProductDialog(
                                             value = bundlePriceInput,
                                             onValueChange = { bundlePriceInput = it },
                                             label = { Text("Bundle Price (₱)") },
+                                            trailingIcon = clearTrailingIcon(bundlePriceInput) { bundlePriceInput = "" },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                             shape = RoundedCornerShape(10.dp),
                                             modifier = Modifier.weight(1f),
@@ -1396,10 +1407,10 @@ fun AddProductDialog(
                     if (isBeverage) {
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), shape = RoundedCornerShape(12.dp)) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(value = coldRetailMarkupInput, onValueChange = { coldRetailMarkupInput = it }, label = { Text("Cold Retail Fixed Markup (+₱)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = coldRetailMarkupInput, onValueChange = { coldRetailMarkupInput = it }, label = { Text("Cold Retail Fixed Markup (+₱)") }, trailingIcon = clearTrailingIcon(coldRetailMarkupInput) { coldRetailMarkupInput = "" }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 Text("Cold Retail Price: ₱${coldRetailPrice.roundToInt()}", fontWeight = FontWeight.Bold)
                                 if (hasWholesale) {
-                                    OutlinedTextField(value = coldCaseMarkupInput, onValueChange = { coldCaseMarkupInput = it }, label = { Text("Cold Wholesale Case Fixed Markup (+₱)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                    OutlinedTextField(value = coldCaseMarkupInput, onValueChange = { coldCaseMarkupInput = it }, label = { Text("Cold Wholesale Case Fixed Markup (+₱)") }, trailingIcon = clearTrailingIcon(coldCaseMarkupInput) { coldCaseMarkupInput = "" }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
                                     Text("Cold Case Price: ₱${coldCasePrice.roundToInt()}", fontWeight = FontWeight.Bold)
                                 }
                             }
@@ -1437,9 +1448,10 @@ fun AddProductDialog(
                                     value = if (item.customPriceInput.value.isNotBlank()) item.customPriceInput.value else item.defaultSellingPrice.roundToInt().toString(),
                                     onValueChange = { item.customPriceInput.value = it },
                                     label = { Text("₱") },
+                                    trailingIcon = clearTrailingIcon(item.customPriceInput.value) { item.customPriceInput.value = "" },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.width(90.dp),
+                                    modifier = Modifier.width(110.dp),
                                     singleLine = true
                                 )
                             }
@@ -1818,13 +1830,13 @@ fun VendorsManagementTab(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, label = { Text("Name / Company Name") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(value = ownerInput, onValueChange = { ownerInput = it }, label = { Text("Owner Name") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(value = productsSoldInput, onValueChange = { productsSoldInput = it }, label = { Text("Product/s Sold (separated by comma)") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(value = addressInput, onValueChange = { addressInput = it }, label = { Text("Address") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(value = contactInput, onValueChange = { contactInput = it }, label = { Text("Vendor Contact #") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(value = agentNameInput, onValueChange = { agentNameInput = it }, label = { Text("Agent Name") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(value = agentContactInput, onValueChange = { agentContactInput = it }, label = { Text("Agent Contact #") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, label = { Text("Name / Company Name") }, trailingIcon = clearTrailingIcon(nameInput) { nameInput = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = ownerInput, onValueChange = { ownerInput = it }, label = { Text("Owner Name") }, trailingIcon = clearTrailingIcon(ownerInput) { ownerInput = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = productsSoldInput, onValueChange = { productsSoldInput = it }, label = { Text("Product/s Sold (separated by comma)") }, trailingIcon = clearTrailingIcon(productsSoldInput) { productsSoldInput = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = addressInput, onValueChange = { addressInput = it }, label = { Text("Address") }, trailingIcon = clearTrailingIcon(addressInput) { addressInput = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = contactInput, onValueChange = { contactInput = it }, label = { Text("Vendor Contact #") }, trailingIcon = clearTrailingIcon(contactInput) { contactInput = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = agentNameInput, onValueChange = { agentNameInput = it }, label = { Text("Agent Name") }, trailingIcon = clearTrailingIcon(agentNameInput) { agentNameInput = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = agentContactInput, onValueChange = { agentContactInput = it }, label = { Text("Agent Contact #") }, trailingIcon = clearTrailingIcon(agentContactInput) { agentContactInput = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = isTruckPanelInput, onCheckedChange = { isTruckPanelInput = it })
@@ -1875,6 +1887,7 @@ fun VendorsManagementTab(
                                         }
                                     )
                                 },
+                                trailingIcon = clearTrailingIcon(dailyRouteInput) { dailyRouteInput = "" },
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true
@@ -2042,6 +2055,7 @@ fun DayRouteRow(
                 value = routeInput,
                 onValueChange = onRouteInputChange,
                 placeholder = { Text("Route for $dayName", style = MaterialTheme.typography.bodySmall) },
+                trailingIcon = clearTrailingIcon(routeInput) { onRouteInputChange("") },
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.weight(1f).height(48.dp),
                 singleLine = true
@@ -2073,8 +2087,8 @@ fun CashiersManagementTab(
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Add New Cashier", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Cashier Name") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(value = pin, onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) pin = it }, label = { Text("4-Digit PIN") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Cashier Name") }, trailingIcon = clearTrailingIcon(name) { name = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(value = pin, onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) pin = it }, label = { Text("4-Digit PIN") }, trailingIcon = clearTrailingIcon(pin) { pin = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Button(
                     onClick = {
                         val newCashier = CashierEntity(name = name, pin = pin)
@@ -2164,8 +2178,8 @@ fun CashiersManagementTab(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedTextField(value = editName, onValueChange = { editName = it }, label = { Text("Cashier Name") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(value = editPin, onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) editPin = it }, label = { Text("4-Digit Cashier PIN") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = editName, onValueChange = { editName = it }, label = { Text("Cashier Name") }, trailingIcon = clearTrailingIcon(editName) { editName = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = editPin, onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) editPin = it }, label = { Text("4-Digit Cashier PIN") }, trailingIcon = clearTrailingIcon(editPin) { editPin = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
 
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                     Text("Security Verification Required:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -2174,14 +2188,15 @@ fun CashiersManagementTab(
                         value = securityPinInput,
                         onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) securityPinInput = it },
                         label = { Text("6-Digit Security PIN") },
+                        trailingIcon = clearTrailingIcon(securityPinInput) { securityPinInput = ""; errorMessage = null },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
-                    OutlinedTextField(value = performerName, onValueChange = { performerName = it }, label = { Text("Who is editing? (Your Name)") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("Reason for edit") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = performerName, onValueChange = { performerName = it }, label = { Text("Who is editing? (Your Name)") }, trailingIcon = clearTrailingIcon(performerName) { performerName = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("Reason for edit") }, trailingIcon = clearTrailingIcon(reason) { reason = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
 
                     errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
@@ -2230,14 +2245,15 @@ fun CashiersManagementTab(
                         value = securityPinInput,
                         onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) securityPinInput = it },
                         label = { Text("6-Digit Security PIN") },
+                        trailingIcon = clearTrailingIcon(securityPinInput) { securityPinInput = ""; errorMessage = null },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
-                    OutlinedTextField(value = performerName, onValueChange = { performerName = it }, label = { Text("Who is deleting? (Your Name)") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("Reason for delete") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = performerName, onValueChange = { performerName = it }, label = { Text("Who is deleting? (Your Name)") }, trailingIcon = clearTrailingIcon(performerName) { performerName = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("Reason for delete") }, trailingIcon = clearTrailingIcon(reason) { reason = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
 
                     errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
@@ -2348,6 +2364,7 @@ fun SecurityManagementTab(
                     value = newPinInput,
                     onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) newPinInput = it },
                     label = { Text("New 6-Digit PIN (Leave blank to keep current)") },
+                    trailingIcon = clearTrailingIcon(newPinInput) { newPinInput = "" },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     shape = RoundedCornerShape(12.dp),
@@ -2389,6 +2406,7 @@ fun SecurityManagementTab(
                         value = currentPinInput,
                         onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) currentPinInput = it },
                         label = { Text("Current 6-Digit PIN") },
+                        trailingIcon = clearTrailingIcon(currentPinInput) { currentPinInput = ""; errorMessage = null },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         shape = RoundedCornerShape(12.dp),
@@ -2473,6 +2491,7 @@ fun StoreProfileManagementTab(
                     value = storeName,
                     onValueChange = { storeName = it },
                     label = { Text("Store Name (Displayed in Header)") },
+                    trailingIcon = clearTrailingIcon(storeName) { storeName = "" },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
@@ -2482,6 +2501,7 @@ fun StoreProfileManagementTab(
                     value = ownerName,
                     onValueChange = { ownerName = it },
                     label = { Text("Store Owner Name") },
+                    trailingIcon = clearTrailingIcon(ownerName) { ownerName = "" },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
@@ -2491,6 +2511,7 @@ fun StoreProfileManagementTab(
                     value = address,
                     onValueChange = { address = it },
                     label = { Text("Store Address") },
+                    trailingIcon = clearTrailingIcon(address) { address = "" },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
@@ -2500,6 +2521,7 @@ fun StoreProfileManagementTab(
                     value = contactNumber,
                     onValueChange = { contactNumber = it },
                     label = { Text("Contact Number") },
+                    trailingIcon = clearTrailingIcon(contactNumber) { contactNumber = "" },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
@@ -2509,6 +2531,7 @@ fun StoreProfileManagementTab(
                     value = website,
                     onValueChange = { website = it },
                     label = { Text("Website") },
+                    trailingIcon = clearTrailingIcon(website) { website = "" },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
@@ -2518,6 +2541,7 @@ fun StoreProfileManagementTab(
                     value = socials,
                     onValueChange = { socials = it },
                     label = { Text("Social / Socials (e.g. FB Page / @handle)") },
+                    trailingIcon = clearTrailingIcon(socials) { socials = "" },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
@@ -2637,9 +2661,9 @@ fun BanRecordsSection(
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Add Credit Ban Record", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                OutlinedTextField(value = fullName, onValueChange = { fullName = it }, label = { Text("Full Name") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(value = nickname, onValueChange = { nickname = it }, label = { Text("Alias") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("Reason") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(value = fullName, onValueChange = { fullName = it }, label = { Text("Full Name") }, trailingIcon = clearTrailingIcon(fullName) { fullName = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(value = nickname, onValueChange = { nickname = it }, label = { Text("Alias") }, trailingIcon = clearTrailingIcon(nickname) { nickname = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("Reason") }, trailingIcon = clearTrailingIcon(reason) { reason = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Button(
                     onClick = { verifiedCashier = cashiers.firstOrNull() },
                     enabled = fullName.isNotBlank(),
@@ -2703,7 +2727,7 @@ fun SimpleMasterDataSection(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, label = { Text("New $typeLabel Name") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f), singleLine = true)
+            OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, label = { Text("New $typeLabel Name") }, trailingIcon = clearTrailingIcon(nameInput) { nameInput = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f), singleLine = true)
             Button(
                 onClick = {
                     if (nameInput.isNotBlank()) {
@@ -2783,6 +2807,8 @@ fun SimpleMasterDataSection(
 
 @Composable
 fun AuditLogsTab(auditLogs: List<AuditLogEntity>) {
+    val dateFormat = remember { SimpleDateFormat("dd MMM yyyy · h:mm a", Locale.getDefault()) }
+
     if (auditLogs.isEmpty()) {
         Text("No audit log records found.", style = MaterialTheme.typography.bodyMedium)
     } else {
@@ -2798,7 +2824,28 @@ fun AuditLogsTab(auditLogs: List<AuditLogEntity>) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(text = log.actionType, fontWeight = FontWeight.Bold)
                         Text(text = log.description, style = MaterialTheme.typography.bodyMedium)
-                        Text(text = "Performer: ${log.cashierName}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Performer: ${log.cashierName}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
+                            Text(
+                                text = dateFormat.format(Date(log.timestamp)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
             }
@@ -3004,6 +3051,7 @@ fun SyncBackupPlaceholder(
                         value = restoreJsonInput,
                         onValueChange = { restoreJsonInput = it },
                         placeholder = { Text("Paste JSON backup string here...") },
+                        trailingIcon = clearTrailingIcon(restoreJsonInput) { restoreJsonInput = "" },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()

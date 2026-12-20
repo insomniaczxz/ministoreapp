@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.example.ministoreapp.data.local.entities.ProductEntity
 import com.example.ministoreapp.data.local.entities.ProductGroupEntity
 import com.example.ministoreapp.data.local.entities.RestockItemEntity
+import com.example.ministoreapp.ui.components.clearTrailingIcon
 import kotlin.math.roundToInt
 
 data class VariantGroupModel(
@@ -307,7 +308,7 @@ fun VariantSearchCard(
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(2.dp))
-                    Text("+ Restock", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text("Restock", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -503,6 +504,7 @@ fun RestockSelectionModal(
                     value = quantityInput,
                     onValueChange = { if (it.all { char -> char.isDigit() }) quantityInput = it },
                     label = { Text("Quantity") },
+                    trailingIcon = clearTrailingIcon(quantityInput) { quantityInput = "" },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ministoreapp.data.local.entities.CashierEntity
+import com.example.ministoreapp.ui.components.clearTrailingIcon
 
 enum class OnboardingStep {
     ASK_GOOGLE_RESTORE,     // Step 1: Sign in with Google to restore OR Skip
@@ -202,6 +203,7 @@ fun OnboardingScreen(
                                 value = pinInput,
                                 onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) pinInput = it },
                                 label = { Text("6-Digit Default PIN") },
+                                trailingIcon = clearTrailingIcon(pinInput) { pinInput = ""; pinError = null },
                                 visualTransformation = PasswordVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                                 shape = RoundedCornerShape(12.dp),
@@ -213,6 +215,7 @@ fun OnboardingScreen(
                                 value = newPinInput,
                                 onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) newPinInput = it },
                                 label = { Text("New Custom 6-Digit PIN (Optional)") },
+                                trailingIcon = clearTrailingIcon(newPinInput) { newPinInput = "" },
                                 visualTransformation = PasswordVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                                 shape = RoundedCornerShape(12.dp),
@@ -293,6 +296,7 @@ fun OnboardingScreen(
                                 value = cashierNameInput,
                                 onValueChange = { cashierNameInput = it },
                                 label = { Text("Cashier Name (e.g. Store Owner / Ate Maria)") },
+                                trailingIcon = clearTrailingIcon(cashierNameInput) { cashierNameInput = "" },
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true
@@ -302,6 +306,7 @@ fun OnboardingScreen(
                                 value = cashierPinInput,
                                 onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) cashierPinInput = it },
                                 label = { Text("4-Digit Cashier PIN") },
+                                trailingIcon = clearTrailingIcon(cashierPinInput) { cashierPinInput = "" },
                                 visualTransformation = PasswordVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                                 shape = RoundedCornerShape(12.dp),

@@ -33,6 +33,8 @@ import com.example.ministoreapp.data.local.entities.CreditTransactionEntity
 import com.example.ministoreapp.data.local.entities.CustomerEntity
 import com.example.ministoreapp.data.local.entities.ProductEntity
 import com.example.ministoreapp.ui.components.CashierVerificationDialog
+import com.example.ministoreapp.ui.components.clearTrailingIcon
+import com.example.ministoreapp.ui.components.clearWithTrailingIcon
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -261,6 +263,7 @@ fun CreditScreen(
             onValueChange = { searchQuery = it },
             placeholder = { Text("Search name or alias...", style = MaterialTheme.typography.bodyMedium) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search", modifier = Modifier.size(18.dp)) },
+            trailingIcon = clearTrailingIcon(searchQuery) { searchQuery = "" },
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
@@ -394,6 +397,7 @@ fun CreditScreen(
                             value = banReason,
                             onValueChange = { banReason = it },
                             label = { Text("Ban Reason") },
+                            trailingIcon = clearTrailingIcon(banReason) { banReason = "" },
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -498,36 +502,45 @@ fun CustomerCard(
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = customer.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                if (customer.balance > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = badgeBg
+                    ) {
+                        Text(
+                            text = if (isAged90Days) "🔴 3+ MOS OLD" else ageBadge,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = badgeTextColor,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = customer.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        if (customer.balance > 0) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = badgeBg
-                            ) {
-                                Text(
-                                    text = if (isAged90Days) "🔴 3+ MOS OLD" else ageBadge,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = badgeTextColor,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
-
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     if (customer.nickname.isNotBlank()) {
                         Text(
                             text = "Alias: ${customer.nickname}",
@@ -592,8 +605,8 @@ fun UniversalAddCreditDialog(
     onAddCreditConfirmed: (CustomerEntity, Double, String, Long, CashierEntity) -> Unit,
     onRegisterAndAddCredit: (CustomerEntity, Double, String, Long, CashierEntity) -> Unit
 ) {
-    var customerSearchText by remember { mutableStateOf(customers.firstOrNull()?.name ?: "") }
-    var selectedCustomer by remember { mutableStateOf<CustomerEntity?>(customers.firstOrNull()) }
+    var customerSearchText by remember { mutableStateOf("") }
+    var selectedCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
     var expandedCustomerDropdown by remember { mutableStateOf(false) }
 
     var newNicknameInput by remember { mutableStateOf("") }
@@ -730,7 +743,14 @@ fun UniversalAddCreditDialog(
                                 expandedCustomerDropdown = true
                             },
                             label = { Text("Customer Name / Alias (Type or Select)") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCustomerDropdown) },
+                            trailingIcon = clearWithTrailingIcon(
+                                value = customerSearchText,
+                                onClear = {
+                                    customerSearchText = ""
+                                    selectedCustomer = null
+                                    expandedCustomerDropdown = false
+                                }
+                            ) { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCustomerDropdown) },
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .menuAnchor(MenuAnchorType.PrimaryEditable)
@@ -791,6 +811,7 @@ fun UniversalAddCreditDialog(
                             value = newNicknameInput,
                             onValueChange = { newNicknameInput = it },
                             label = { Text("Alias / Nickname (Optional)") },
+                            trailingIcon = clearTrailingIcon(newNicknameInput) { newNicknameInput = "" },
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -824,7 +845,14 @@ fun UniversalAddCreditDialog(
                             },
                             placeholder = { Text("Search product name, brand...", style = MaterialTheme.typography.bodyMedium) },
                             shape = RoundedCornerShape(12.dp),
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedProductDropdown) },
+                            trailingIcon = clearWithTrailingIcon(
+                                value = selectedProductForAdd?.name ?: productSearchText,
+                                onClear = {
+                                    productSearchText = ""
+                                    selectedProductForAdd = null
+                                    expandedProductDropdown = false
+                                }
+                            ) { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedProductDropdown) },
                             modifier = Modifier
                                 .menuAnchor(MenuAnchorType.PrimaryEditable)
                                 .fillMaxWidth()
@@ -897,6 +925,7 @@ fun UniversalAddCreditDialog(
                             onValueChange = { productQtyInput = it },
                             label = { Text("Qty") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            trailingIcon = clearTrailingIcon(productQtyInput) { productQtyInput = "" },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
@@ -959,6 +988,7 @@ fun UniversalAddCreditDialog(
                         value = manualDescInput,
                         onValueChange = { manualDescInput = it },
                         label = { Text("Item Description") },
+                        trailingIcon = clearTrailingIcon(manualDescInput) { manualDescInput = "" },
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
@@ -974,6 +1004,7 @@ fun UniversalAddCreditDialog(
                             onValueChange = { manualAmountInput = it },
                             label = { Text("Amount (₱)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            trailingIcon = clearTrailingIcon(manualAmountInput) { manualAmountInput = "" },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
@@ -1026,6 +1057,7 @@ fun UniversalAddCreditDialog(
                         onValueChange = { tenderedInput = it },
                         label = { Text("Partial Tendered Payment (₱) - Optional") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        trailingIcon = clearTrailingIcon(tenderedInput) { tenderedInput = "" },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1166,8 +1198,8 @@ fun UniversalPaymentDialog(
     onDismiss: () -> Unit,
     onPaymentConfirmed: (CustomerEntity, Double, CashierEntity) -> Unit
 ) {
-    var customerSearchText by remember { mutableStateOf(customers.firstOrNull()?.name ?: "") }
-    var selectedCustomer by remember { mutableStateOf<CustomerEntity?>(customers.firstOrNull()) }
+    var customerSearchText by remember { mutableStateOf("") }
+    var selectedCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
     var isFullPayment by remember { mutableStateOf(true) }
     var partialAmountInput by remember { mutableStateOf("") }
     var verifiedCashier by remember { mutableStateOf<CashierEntity?>(null) }
@@ -1200,11 +1232,18 @@ fun UniversalPaymentDialog(
                                 onValueChange = {
                                     customerSearchText = it
                                     val exact = customers.find { c -> c.name.equals(it, ignoreCase = true) }
-                                    if (exact != null) selectedCustomer = exact
+                                    selectedCustomer = exact
                                     expandedDropdown = true
                                 },
                                 label = { Text("Customer Name / Alias (Type or Select)") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedDropdown) },
+                                trailingIcon = clearWithTrailingIcon(
+                                    value = customerSearchText,
+                                    onClear = {
+                                        customerSearchText = ""
+                                        selectedCustomer = null
+                                        expandedDropdown = false
+                                    }
+                                ) { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedDropdown) },
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .menuAnchor(MenuAnchorType.PrimaryEditable)
@@ -1253,6 +1292,7 @@ fun UniversalPaymentDialog(
                                 onValueChange = { partialAmountInput = it },
                                 label = { Text("Partial Payment Amount (₱)") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                trailingIcon = clearTrailingIcon(partialAmountInput) { partialAmountInput = "" },
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -1341,6 +1381,7 @@ fun AddCustomerDialog(
                         value = name,
                         onValueChange = { name = it },
                         label = { Text("Customer Name") },
+                        trailingIcon = clearTrailingIcon(name) { name = "" },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1349,6 +1390,7 @@ fun AddCustomerDialog(
                         value = nickname,
                         onValueChange = { nickname = it },
                         label = { Text("Alias / Nickname") },
+                        trailingIcon = clearTrailingIcon(nickname) { nickname = "" },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1517,6 +1559,7 @@ fun AddCreditDialog(
                         value = manualName,
                         onValueChange = { manualName = it },
                         label = { Text("Description / Items Borrowed") },
+                        trailingIcon = clearTrailingIcon(manualName) { manualName = "" },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1525,6 +1568,7 @@ fun AddCreditDialog(
                         onValueChange = { amountInput = it },
                         label = { Text("Credit Amount (₱)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        trailingIcon = clearTrailingIcon(amountInput) { amountInput = "" },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1533,6 +1577,7 @@ fun AddCreditDialog(
                         onValueChange = { tenderedInput = it },
                         label = { Text("Partial Tendered Payment (₱) - Optional") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        trailingIcon = clearTrailingIcon(tenderedInput) { tenderedInput = "" },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1718,6 +1763,7 @@ fun PaymentDialog(
                             onValueChange = { partialAmountInput = it },
                             label = { Text("Partial Payment Amount (₱)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            trailingIcon = clearTrailingIcon(partialAmountInput) { partialAmountInput = "" },
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
