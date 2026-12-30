@@ -6,14 +6,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCartCheckout
 import androidx.compose.material.icons.filled.Store
@@ -24,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,7 +38,10 @@ import androidx.compose.ui.unit.dp
 import com.example.ministoreapp.data.local.entities.ProductEntity
 import com.example.ministoreapp.data.local.entities.ProductGroupEntity
 import com.example.ministoreapp.data.local.entities.RestockItemEntity
+import com.example.ministoreapp.ui.components.LinkBarcodeDialog
+import com.example.ministoreapp.ui.components.QrScannerDialog
 import com.example.ministoreapp.ui.components.clearTrailingIcon
+import com.example.ministoreapp.util.BarcodeUtils
 import kotlin.math.roundToInt
 
 data class VariantGroupModel(
@@ -54,16 +64,25 @@ fun extractCleanVariantTitle(name: String): String {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+@androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
 @Composable
 fun SearchScreen(
     products: List<ProductEntity>,
     productGroups: List<ProductGroupEntity> = emptyList(),
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
-    onAddToOrder: (RestockItemEntity) -> Unit
+    onAddToOrder: (RestockItemEntity) -> Unit,
+    onAddToPosCart: (ProductEntity) -> Unit = {},
+    onLinkBarcodeToProduct: (product: ProductEntity, barcode: String) -> Unit = { _, _ -> },
+    onRequestAddNewProductWithBarcode: (barcode: String) -> Unit = {}
 ) {
     var activeCategoryFilter by remember { mutableStateOf("All") }
     var selectedVariantForRestock by remember { mutableStateOf<VariantGroupModel?>(null) }
+    var showQrScanner by remember { mutableStateOf(false) }
+    var scannedCodeNotFound by remember { mutableStateOf<String?>(null) }
+    var scannedCodeMatches by remember { mutableStateOf<Pair<String, List<ProductEntity>>?>(null) }
+    var barcodeToLink by remember { mutableStateOf<String?>(null) }
+    val isTablet = LocalConfiguration.current.screenWidthDp >= 600
 
     // Group Products by Variant
     val variantGroups = remember(products) {
@@ -128,28 +147,50 @@ fun SearchScreen(
             .background(if (isDark) MaterialTheme.colorScheme.background else androidx.compose.ui.graphics.Color(0xFFF3F4F6))
             .padding(12.dp)
     ) {
-        // Search Bar (Pure White background in Light Theme)
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = onSearchQueryChange,
+        // Search Bar with QR Scanner Button on the right side
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Search products, category, alias...", style = MaterialTheme.typography.bodyMedium) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { onSearchQueryChange("") }) {
-                        Icon(Icons.Default.Clear, contentDescription = "Clear")
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = onSearchQueryChange,
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Search products, category, alias...", style = MaterialTheme.typography.bodyMedium) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { onSearchQueryChange("") }) {
+                            Icon(Icons.Default.Clear, contentDescription = "Clear")
+                        }
                     }
-                }
-            },
-            shape = RoundedCornerShape(16.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = if (isDark) MaterialTheme.colorScheme.surface else androidx.compose.ui.graphics.Color(0xFFFFFFFF),
-                unfocusedContainerColor = if (isDark) MaterialTheme.colorScheme.surface else androidx.compose.ui.graphics.Color(0xFFFFFFFF),
-                unfocusedBorderColor = if (isDark) MaterialTheme.colorScheme.outlineVariant else androidx.compose.ui.graphics.Color(0xFFE5E7EB)
-            ),
-            singleLine = true
-        )
+                },
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = if (isDark) MaterialTheme.colorScheme.surface else androidx.compose.ui.graphics.Color(0xFFFFFFFF),
+                    unfocusedContainerColor = if (isDark) MaterialTheme.colorScheme.surface else androidx.compose.ui.graphics.Color(0xFFFFFFFF),
+                    unfocusedBorderColor = if (isDark) MaterialTheme.colorScheme.outlineVariant else androidx.compose.ui.graphics.Color(0xFFE5E7EB)
+                ),
+                singleLine = true
+            )
+
+            FilledIconButton(
+                onClick = { showQrScanner = true },
+                modifier = Modifier.size(54.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.QrCodeScanner,
+                    contentDescription = "Scan QR or Barcode",
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -202,6 +243,21 @@ fun SearchScreen(
                     )
                 }
             }
+        } else if (isTablet) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 320.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                gridItems(filteredVariantGroups, key = { it.key }) { variantGroup ->
+                    VariantSearchCard(
+                        group = variantGroup,
+                        productGroups = productGroups,
+                        onRestockClick = { selectedVariantForRestock = variantGroup }
+                    )
+                }
+            }
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -216,6 +272,161 @@ fun SearchScreen(
                 }
             }
         }
+    }
+
+    // QR / Barcode Scanner Modal
+    if (showQrScanner) {
+        QrScannerDialog(
+            title = "Scan Product QR / Barcode",
+            subtitle = "Find, add to POS, or register a product",
+            onDismiss = { showQrScanner = false },
+            onCodeScanned = { code ->
+                showQrScanner = false
+                val matches = BarcodeUtils.findMatchingProducts(code, products, productGroups)
+                if (matches.isNotEmpty()) {
+                    scannedCodeMatches = code to matches
+                } else {
+                    scannedCodeNotFound = code
+                }
+            }
+        )
+    }
+
+    // Scanned Code Matched Existing Product(s)
+    scannedCodeMatches?.let { (code, matches) ->
+        AlertDialog(
+            onDismissRequest = { scannedCodeMatches = null },
+            shape = RoundedCornerShape(24.dp),
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.QrCodeScanner,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = { Text("Product Found", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Code: $code",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    matches.forEach { prod ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(prod.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "₱${prod.sellingPrice.roundToInt()}${if (prod.unit.isNotBlank()) " / ${prod.unit}" else ""}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Button(
+                                    onClick = {
+                                        onAddToPosCart(prod)
+                                        scannedCodeMatches = null
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(Icons.Default.AddShoppingCart, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("POS", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onSearchQueryChange(matches.first().name)
+                    scannedCodeMatches = null
+                }) {
+                    Text("Filter in Search")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { scannedCodeMatches = null }) { Text("Close") }
+            }
+        )
+    }
+
+    // Scanned Code Not Found -> Add as New or Link to Existing
+    scannedCodeNotFound?.let { code ->
+        AlertDialog(
+            onDismissRequest = { scannedCodeNotFound = null },
+            shape = RoundedCornerShape(24.dp),
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.QrCodeScanner,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = { Text("Code Not Registered", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "No product is linked to:\n$code",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Button(
+                        onClick = {
+                            scannedCodeNotFound = null
+                            onRequestAddNewProductWithBarcode(code)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Add as New Product", fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            scannedCodeNotFound = null
+                            barcodeToLink = code
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Add to Existing Product", fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { scannedCodeNotFound = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    // Link Barcode Dialog
+    barcodeToLink?.let { code ->
+        LinkBarcodeDialog(
+            scannedCode = code,
+            products = products,
+            onDismiss = { barcodeToLink = null },
+            onSelectProduct = { prod ->
+                onLinkBarcodeToProduct(prod, code)
+                barcodeToLink = null
+            }
+        )
     }
 
     // Restock Selection Dialog (Excludes Cold Items)

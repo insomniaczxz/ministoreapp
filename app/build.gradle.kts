@@ -163,6 +163,12 @@ dependencies {
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
 
+    // CameraX & ML Kit Barcode/QR Scanning
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.mlkit.barcode.scanning)
+
     // Gson & Google Auth
     implementation("com.google.code.gson:gson:2.11.0")
     implementation("com.google.android.gms:play-services-auth:21.3.0")

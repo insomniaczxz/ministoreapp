@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.ministoreapp.data.local.dao.AuditLogDao
 import com.example.ministoreapp.data.local.dao.BanRecordDao
@@ -11,6 +12,7 @@ import com.example.ministoreapp.data.local.dao.CashierDao
 import com.example.ministoreapp.data.local.dao.CreditTransactionDao
 import com.example.ministoreapp.data.local.dao.CustomerDao
 import com.example.ministoreapp.data.local.dao.EventDao
+import com.example.ministoreapp.data.local.dao.HeldCartDao
 import com.example.ministoreapp.data.local.dao.MasterDataDao
 import com.example.ministoreapp.data.local.dao.RestockItemDao
 import com.example.ministoreapp.data.local.dao.PriceHistoryDao
@@ -26,6 +28,7 @@ import com.example.ministoreapp.data.local.entities.ContainerEntity
 import com.example.ministoreapp.data.local.entities.CreditTransactionEntity
 import com.example.ministoreapp.data.local.entities.CustomerEntity
 import com.example.ministoreapp.data.local.entities.EventEntity
+import com.example.ministoreapp.data.local.entities.HeldCartEntity
 import com.example.ministoreapp.data.local.entities.RestockItemEntity
 import com.example.ministoreapp.data.local.entities.PriceHistoryEntity
 import com.example.ministoreapp.data.local.entities.ProductEntity
@@ -58,9 +61,10 @@ import java.util.concurrent.Executors
         UnitEntity::class,
         ContainerEntity::class,
         WholesaleUnitEntity::class,
-        VendorEntity::class
+        VendorEntity::class,
+        HeldCartEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -78,9 +82,30 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun priceHistoryDao(): PriceHistoryDao
     abstract fun auditLogDao(): AuditLogDao
     abstract fun masterDataDao(): MasterDataDao
+    abstract fun heldCartDao(): HeldCartDao
 
     companion object {
         const val DB_NAME = "gj_store.db"
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE product_groups ADD COLUMN barcode TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE products ADD COLUMN barcode TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS held_carts (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        label TEXT NOT NULL,
+                        itemsJson TEXT NOT NULL,
+                        totalAmount REAL NOT NULL,
+                        itemCount INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
 
         @Volatile
         private var INSTANCE: AppDatabase? = null
@@ -111,6 +136,7 @@ abstract class AppDatabase : RoomDatabase() {
                             }
                         }
                     })
+                    .addMigrations(MIGRATION_2_3)
                     .fallbackToDestructiveMigration(false)
                 .build()
                 INSTANCE = instance

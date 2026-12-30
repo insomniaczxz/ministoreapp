@@ -35,6 +35,7 @@ data class ProductGroupEntity(
     val coldRetailMarkup: Double = 0.0,
     val coldCaseMarkup: Double = 0.0,
     val excludedKeys: String = "", // Comma-separated list of comboKey strings excluded/deleted
+    val barcode: String = "", // Optional barcode / QR code(s), comma-separated
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 ) {
@@ -64,6 +65,7 @@ data class ProductEntity(
     val isWholesaleParent: Boolean = false,
     val itemsPerWholesalePack: Int? = null,
     val variantType: String? = null, // e.g. "WHOLESALE", "RETAIL", "COLD_RETAIL", "COLD_WHOLESALE", or variant tag
+    val barcode: String = "", // Optional barcode / QR code(s), comma-separated
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 ) {
@@ -254,3 +256,15 @@ data class VendorEntity(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "held_carts")
+data class HeldCartEntity(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    val label: String, // e.g. "Customer #1" or customer name/note
+    val itemsJson: String = "[]", // Serialized List<PosCartItem>
+    val totalAmount: Double = 0.0,
+    val itemCount: Int = 0,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+

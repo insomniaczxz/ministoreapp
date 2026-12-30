@@ -28,9 +28,11 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Store
@@ -67,7 +69,10 @@ import com.example.ministoreapp.domain.AppReleaseInfo
 import com.example.ministoreapp.domain.AppUpdateManager
 import com.example.ministoreapp.domain.PricingEngine
 import com.example.ministoreapp.ui.components.CashierVerificationDialog
+import com.example.ministoreapp.ui.components.LinkBarcodeDialog
+import com.example.ministoreapp.ui.components.QrScannerDialog
 import com.example.ministoreapp.ui.components.clearTrailingIcon
+import com.example.ministoreapp.util.BarcodeUtils
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -97,6 +102,7 @@ fun SettingsScreen(
     onSaveProductGroup: (group: ProductGroupEntity, generatedItems: List<ProductEntity>, cashier: CashierEntity) -> Unit,
     onDeleteSingleProduct: (product: ProductEntity, cashier: CashierEntity) -> Unit,
     onDeleteProductGroup: (groupId: String, cashier: CashierEntity) -> Unit,
+    onLinkBarcodeToProduct: (product: ProductEntity, barcode: String) -> Unit = { _, _ -> },
     onSaveCashier: (CashierEntity, performerName: String, reason: String) -> Unit,
     onDeleteCashier: (CashierEntity, performerName: String, reason: String) -> Unit,
     onSaveBanRecord: (BanRecordEntity, CashierEntity) -> Unit,
@@ -140,7 +146,8 @@ fun SettingsScreen(
                         onCashierVerified = { activeVerifiedCashier = it },
                         onSaveProductGroup = onSaveProductGroup,
                         onDeleteSingleProduct = onDeleteSingleProduct,
-                        onDeleteProductGroup = onDeleteProductGroup
+                        onDeleteProductGroup = onDeleteProductGroup,
+                        onLinkBarcodeToProduct = onLinkBarcodeToProduct
                     )
                     "CASHIERS" -> CashiersManagementTab(
                         cashiers = cashiers,
@@ -452,6 +459,7 @@ fun SettingsTileRow(
     }
 }
 
+@androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
 @Composable
 fun ProductsManagementTab(
     products: List<ProductEntity>,
@@ -467,11 +475,18 @@ fun ProductsManagementTab(
     onCashierVerified: (CashierEntity) -> Unit = {},
     onSaveProductGroup: (group: ProductGroupEntity, generatedItems: List<ProductEntity>, cashier: CashierEntity) -> Unit,
     onDeleteSingleProduct: (product: ProductEntity, cashier: CashierEntity) -> Unit,
-    onDeleteProductGroup: (groupId: String, cashier: CashierEntity) -> Unit
+    onDeleteProductGroup: (groupId: String, cashier: CashierEntity) -> Unit,
+    onLinkBarcodeToProduct: (product: ProductEntity, barcode: String) -> Unit = { _, _ -> }
 ) {
     var filterQuery by remember { mutableStateOf("") }
     var showAddProductDialog by remember { mutableStateOf(false) }
+    var newProductInitialBarcode by remember { mutableStateOf("") }
     var editingProductGroup by remember { mutableStateOf<ProductGroupEntity?>(null) }
+    var editingStandaloneProduct by remember { mutableStateOf<ProductEntity?>(null) }
+
+    var showQrScanner by remember { mutableStateOf(false) }
+    var scannedCodePrompt by remember { mutableStateOf<String?>(null) }
+    var barcodeToLink by remember { mutableStateOf<String?>(null) }
 
     var verifySingleDeleteProduct by remember { mutableStateOf<ProductEntity?>(null) }
     var verifyGroupDeleteId by remember { mutableStateOf<String?>(null) }
@@ -522,8 +537,19 @@ fun ProductsManagementTab(
                 singleLine = true
             )
 
+            FilledTonalIconButton(
+                onClick = { showQrScanner = true },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.size(50.dp)
+            ) {
+                Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan Product QR / Barcode")
+            }
+
             Button(
-                onClick = { showAddProductDialog = true },
+                onClick = {
+                    newProductInitialBarcode = ""
+                    showAddProductDialog = true
+                },
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
@@ -565,6 +591,7 @@ fun ProductsManagementTab(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
+                                editingStandaloneProduct = product
                                 editingProductGroup = ProductGroupEntity(
                                     id = product.groupId ?: UUID.randomUUID().toString(),
                                     baseName = product.name,
@@ -573,7 +600,8 @@ fun ProductsManagementTab(
                                     category = product.category,
                                     vendorName = product.vendorName,
                                     unitSize = product.unitSize,
-                                    containerType = product.unit
+                                    containerType = product.unit,
+                                    barcode = product.barcode
                                 )
                             },
                         shape = RoundedCornerShape(14.dp),
@@ -651,9 +679,82 @@ fun ProductsManagementTab(
         }
     }
 
+    if (showQrScanner) {
+        QrScannerDialog(
+            title = "Scan Product QR / Barcode",
+            subtitle = "Add as new or link to an existing product",
+            onDismiss = { showQrScanner = false },
+            onCodeScanned = { code ->
+                showQrScanner = false
+                val matchedGroup = BarcodeUtils.findMatchingGroup(code, productGroups)
+                if (matchedGroup != null) {
+                    editingProductGroup = matchedGroup
+                } else {
+                    scannedCodePrompt = code
+                }
+            }
+        )
+    }
+
+    scannedCodePrompt?.let { code ->
+        AlertDialog(
+            onDismissRequest = { scannedCodePrompt = null },
+            shape = RoundedCornerShape(24.dp),
+            icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            title = { Text("QR / Barcode Scanned", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Code: $code", style = MaterialTheme.typography.bodyMedium)
+                    Button(
+                        onClick = {
+                            scannedCodePrompt = null
+                            newProductInitialBarcode = code
+                            showAddProductDialog = true
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Add as New Product", fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            scannedCodePrompt = null
+                            barcodeToLink = code
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Add to Existing Product", fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { scannedCodePrompt = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    barcodeToLink?.let { code ->
+        LinkBarcodeDialog(
+            scannedCode = code,
+            products = products,
+            onDismiss = { barcodeToLink = null },
+            onSelectProduct = { prod ->
+                onLinkBarcodeToProduct(prod, code)
+                barcodeToLink = null
+            }
+        )
+    }
+
     if (showAddProductDialog || editingProductGroup != null) {
         AddProductDialog(
             existingGroup = editingProductGroup,
+            initialBarcode = newProductInitialBarcode,
             cashiers = cashiers,
             categories = categories,
             brands = brands,
@@ -666,12 +767,21 @@ fun ProductsManagementTab(
             onDismiss = {
                 showAddProductDialog = false
                 editingProductGroup = null
+                editingStandaloneProduct = null
+                newProductInitialBarcode = ""
             },
             onSaveGroup = { group, generatedItems, cashier, isDiffSize ->
+                val standaloneToReplace = editingStandaloneProduct
                 onSaveProductGroup(group, generatedItems, cashier)
+                if (standaloneToReplace != null && standaloneToReplace.groupId != group.id) {
+                    onDeleteSingleProduct(standaloneToReplace, cashier)
+                    editingStandaloneProduct = null
+                }
                 if (!isDiffSize) {
                     showAddProductDialog = false
                     editingProductGroup = null
+                    editingStandaloneProduct = null
+                    newProductInitialBarcode = ""
                 }
             }
         )
@@ -1028,9 +1138,11 @@ fun buildProductNames(baseName: String, variantsInput: String): List<String> {
     }
 }
 
+@androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
 @Composable
 fun AddProductDialog(
     existingGroup: ProductGroupEntity? = null,
+    initialBarcode: String = "",
     cashiers: List<CashierEntity>,
     categories: List<CategoryEntity>,
     brands: List<BrandEntity>,
@@ -1044,18 +1156,34 @@ fun AddProductDialog(
     onSaveGroup: (group: ProductGroupEntity, generatedItems: List<ProductEntity>, cashier: CashierEntity, isDiffSize: Boolean) -> Unit
 ) {
     var baseName by remember { mutableStateOf(existingGroup?.baseName ?: "") }
+    var barcode by remember { mutableStateOf(existingGroup?.barcode?.ifBlank { initialBarcode } ?: initialBarcode) }
+    var showBarcodeScanner by remember { mutableStateOf(false) }
 
-    // Track the persistent group ID and base name tracking for Diff Size saves
-    val persistentGroupId = remember { mutableStateOf(existingGroup?.id ?: UUID.randomUUID().toString()) }
-    var lastSavedBaseName by remember { mutableStateOf(existingGroup?.baseName ?: "") }
+    // Track the persistent group ID and base name tracking for Diff Size saves.
+    // Only mint a new group ID after a "Save - Add a Different Size" save within this
+    // dialog session and only when the user then changes baseName to a different product.
+    // Renaming baseName while editing an existing group MUST keep existingGroup.id so we
+    // update it in place instead of leaving behind a duplicate product group.
+    val persistentGroupId = remember(existingGroup?.id) {
+        mutableStateOf(existingGroup?.id ?: UUID.randomUUID().toString())
+    }
+    var lastSavedBaseName by remember(existingGroup?.id) {
+        mutableStateOf(existingGroup?.baseName ?: "")
+    }
+    var hasSavedInSession by remember(existingGroup?.id) {
+        mutableStateOf(false)
+    }
 
-    LaunchedEffect(baseName) {
+    LaunchedEffect(baseName, hasSavedInSession) {
         val cleanCurrent = baseName.trim()
         val cleanLast = lastSavedBaseName.trim()
-        if (cleanLast.isNotBlank() && cleanCurrent.isNotBlank() && !cleanCurrent.equals(cleanLast, ignoreCase = true)) {
+        if (hasSavedInSession && cleanLast.isNotBlank() && cleanCurrent.isNotBlank() &&
+            !cleanCurrent.equals(cleanLast, ignoreCase = true)
+        ) {
             persistentGroupId.value = UUID.randomUUID().toString()
             lastSavedBaseName = cleanCurrent
-        } else if (cleanLast.isBlank() && cleanCurrent.isNotBlank()) {
+            hasSavedInSession = false
+        } else if (existingGroup == null && cleanLast.isBlank() && cleanCurrent.isNotBlank()) {
             lastSavedBaseName = cleanCurrent
         }
     }
@@ -1311,6 +1439,29 @@ fun AddProductDialog(
 
                     OutlinedTextField(value = variantsInput, onValueChange = { variantsInput = it }, label = { Text("Variants Tags (Coke, Sprite, Royal / Red, Blue)") }, trailingIcon = clearTrailingIcon(variantsInput) { variantsInput = "" }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
 
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = barcode,
+                            onValueChange = { barcode = it },
+                            label = { Text("Barcode / QR Code(s)") },
+                            trailingIcon = clearTrailingIcon(barcode) { barcode = "" },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                        FilledTonalIconButton(
+                            onClick = { showBarcodeScanner = true },
+                            modifier = Modifier.size(52.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan Barcode / QR")
+                        }
+                    }
+
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
                     // Block 2: Wholesale
@@ -1530,6 +1681,7 @@ fun AddProductDialog(
                 coldRetailMarkup = coldRetailMarkupInput.toDoubleOrNull() ?: 0.0,
                 coldCaseMarkup = coldCaseMarkupInput.toDoubleOrNull() ?: 0.0,
                 excludedKeys = excludedKeysString,
+                barcode = barcode.trim(),
                 updatedAt = System.currentTimeMillis()
             )
 
@@ -1553,6 +1705,7 @@ fun AddProductDialog(
                     isWholesaleParent = item.isWholesale,
                     itemsPerWholesalePack = item.itemsPerPack,
                     variantType = item.variantType,
+                    barcode = barcode.trim(),
                     updatedAt = System.currentTimeMillis()
                 )
             }
@@ -1561,6 +1714,7 @@ fun AddProductDialog(
 
             if (pendingSaveMode == "DIFF_SIZE") {
                 lastSavedBaseName = baseName
+                hasSavedInSession = true
                 // Keep the exact same ID so next size registers under the same group!
                 unitSize = ""
                 containerType = ""
@@ -1620,6 +1774,7 @@ fun AddProductDialog(
                         coldRetailMarkup = coldRetailMarkupInput.toDoubleOrNull() ?: 0.0,
                         coldCaseMarkup = coldCaseMarkupInput.toDoubleOrNull() ?: 0.0,
                         excludedKeys = excludedKeysString,
+                        barcode = barcode.trim(),
                         updatedAt = System.currentTimeMillis()
                     )
 
@@ -1643,6 +1798,7 @@ fun AddProductDialog(
                             isWholesaleParent = item.isWholesale,
                             itemsPerWholesalePack = item.itemsPerPack,
                             variantType = item.variantType,
+                            barcode = barcode.trim(),
                             updatedAt = System.currentTimeMillis()
                         )
                     }
@@ -1651,6 +1807,7 @@ fun AddProductDialog(
 
                     if (pendingSaveMode == "DIFF_SIZE") {
                         lastSavedBaseName = baseName
+                        hasSavedInSession = true
                         // Keep the exact same ID so next size registers under the same group!
                         unitSize = ""
                         containerType = ""
@@ -1668,6 +1825,18 @@ fun AddProductDialog(
                 }
             )
         }
+    }
+
+    if (showBarcodeScanner) {
+        QrScannerDialog(
+            title = "Scan Product Barcode / QR",
+            subtitle = "Attach code to this product",
+            onDismiss = { showBarcodeScanner = false },
+            onCodeScanned = { code ->
+                barcode = BarcodeUtils.appendCode(barcode, code)
+                showBarcodeScanner = false
+            }
+        )
     }
 }
 

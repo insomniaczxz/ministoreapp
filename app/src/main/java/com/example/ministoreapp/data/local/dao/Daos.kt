@@ -15,6 +15,7 @@ import com.example.ministoreapp.data.local.entities.ContainerEntity
 import com.example.ministoreapp.data.local.entities.CreditTransactionEntity
 import com.example.ministoreapp.data.local.entities.CustomerEntity
 import com.example.ministoreapp.data.local.entities.EventEntity
+import com.example.ministoreapp.data.local.entities.HeldCartEntity
 import com.example.ministoreapp.data.local.entities.RestockItemEntity
 import com.example.ministoreapp.data.local.entities.PriceHistoryEntity
 import com.example.ministoreapp.data.local.entities.ProductEntity
@@ -328,3 +329,22 @@ interface MasterDataDao {
     @Delete
     suspend fun deleteVendor(vendor: VendorEntity)
 }
+
+@Dao
+interface HeldCartDao {
+    @Query("SELECT * FROM held_carts ORDER BY updatedAt DESC")
+    fun getAllHeldCartsFlow(): Flow<List<HeldCartEntity>>
+
+    @Query("SELECT * FROM held_carts ORDER BY updatedAt DESC")
+    suspend fun getAllHeldCarts(): List<HeldCartEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertHeldCart(cart: HeldCartEntity)
+
+    @Delete
+    suspend fun deleteHeldCart(cart: HeldCartEntity)
+
+    @Query("DELETE FROM held_carts WHERE id = :id")
+    suspend fun deleteHeldCartById(id: String)
+}
+

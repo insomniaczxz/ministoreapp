@@ -10,19 +10,23 @@ import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Payment
+import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.example.ministoreapp.data.local.AppDatabase
 import com.example.ministoreapp.data.local.entities.AuditLogEntity
 import com.example.ministoreapp.data.local.entities.CreditTransactionEntity
+import com.example.ministoreapp.data.local.entities.HeldCartEntity
 import com.example.ministoreapp.data.local.entities.PriceHistoryEntity
+import com.example.ministoreapp.data.local.entities.ProductEntity
 import com.example.ministoreapp.data.local.entities.RestockItemEntity
 import com.example.ministoreapp.data.local.entities.SecuritySettingsEntity
 import com.example.ministoreapp.data.repository.SyncRepository
@@ -31,9 +35,15 @@ import com.example.ministoreapp.ui.components.SecurityPinDialog
 import com.example.ministoreapp.ui.screens.credit.CreditScreen
 import com.example.ministoreapp.ui.screens.events.EventsScreen
 import com.example.ministoreapp.ui.screens.info.InfoScreen
+import com.example.ministoreapp.ui.screens.pos.PosCartItem
+import com.example.ministoreapp.ui.screens.pos.PosScreen
+import com.example.ministoreapp.ui.screens.pos.deserializeCartItems
+import com.example.ministoreapp.ui.screens.pos.serializeCartItems
 import com.example.ministoreapp.ui.screens.restock.RestockScreen
 import com.example.ministoreapp.ui.screens.search.SearchScreen
+import com.example.ministoreapp.ui.screens.settings.AddProductDialog
 import com.example.ministoreapp.ui.screens.settings.SettingsScreen
+import com.example.ministoreapp.util.BarcodeUtils
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
@@ -43,6 +53,7 @@ import kotlin.math.roundToInt
 
 sealed class TabScreen(val route: String, val title: String, val icon: ImageVector) {
     object Search : TabScreen("search", "Search", Icons.Default.Search)
+    object Pos : TabScreen("pos", "POS", Icons.Default.PointOfSale)
     object Events : TabScreen("events", "Events", Icons.AutoMirrored.Filled.EventNote)
     object Credit : TabScreen("credit", "Credit", Icons.Default.Payment)
     object Restock : TabScreen("restock", "Restock", Icons.Default.Inventory2)
@@ -153,6 +164,51 @@ class MainActivity : ComponentActivity() {
         val containers by db.masterDataDao().getContainersFlow().collectAsState(initial = emptyList())
         val wholesaleUnits by db.masterDataDao().getWholesaleUnitsFlow().collectAsState(initial = emptyList())
         val vendors by db.masterDataDao().getVendorsFlow().collectAsState(initial = emptyList())
+        val heldCarts by db.heldCartDao().getAllHeldCartsFlow().collectAsState(initial = emptyList())
+
+        // Hoisted POS cart & quick QR add-new-product state
+        var posCartItems by remember { mutableStateOf<List<PosCartItem>>(emptyList()) }
+        var barcodeForNewProduct by remember { mutableStateOf<String?>(null) }
+
+        val isTablet = LocalConfiguration.current.screenWidthDp >= 600
+
+        val addProductToPosCart: (ProductEntity) -> Unit = { product ->
+            val idx = posCartItems.indexOfFirst { !it.isManual && it.productId == product.id }
+            posCartItems = if (idx >= 0) {
+                posCartItems.toMutableList().apply {
+                    val curr = this[idx]
+                    this[idx] = curr.copy(quantity = curr.quantity + 1)
+                }
+            } else {
+                posCartItems + PosCartItem(
+                    productId = product.id,
+                    name = product.name,
+                    unitPrice = product.sellingPrice,
+                    quantity = 1,
+                    unit = product.unit,
+                    barcode = product.barcode,
+                    isManual = false
+                )
+            }
+        }
+
+        val linkBarcodeToProduct: (ProductEntity, String) -> Unit = { product, code ->
+            lifecycleScope.launch {
+                val updatedBarcode = BarcodeUtils.appendCode(product.barcode, code)
+                db.productDao().updateProduct(
+                    product.copy(barcode = updatedBarcode, updatedAt = System.currentTimeMillis())
+                )
+                product.groupId?.let { gid ->
+                    val grp = db.productGroupDao().getGroupById(gid)
+                    if (grp != null) {
+                        db.productGroupDao().updateGroup(
+                            grp.copy(barcode = BarcodeUtils.appendCode(grp.barcode, code), updatedAt = System.currentTimeMillis())
+                        )
+                    }
+                }
+                Toast.makeText(context, "Linked code to ${product.name}", Toast.LENGTH_SHORT).show()
+            }
+        }
 
         val prefs = remember { context.getSharedPreferences("ministore_prefs", MODE_PRIVATE) }
         var isOnboardingComplete by remember { mutableStateOf(prefs.getBoolean("is_onboarding_complete", false)) }
@@ -547,69 +603,125 @@ class MainActivity : ComponentActivity() {
                 )
             },
             bottomBar = {
-                val navContainerColor = if (isDarkTheme) {
-                    androidx.compose.ui.graphics.Color(0xFF1B1E1C)
-                } else {
-                    MaterialTheme.colorScheme.surface
-                }
-
-                val todayDayShort = remember { java.text.SimpleDateFormat("E", java.util.Locale.ENGLISH).format(java.util.Date()) }
-                val upcomingVendorCount = remember(vendors, todayDayShort) {
-                    vendors.count { v ->
-                        if (!v.isTruckPanel) false
-                        else if (v.routeScheduleType == "DAILY") true
-                        else if (v.routeScheduleType == "SPECIFIC_DAYS" && v.routeSchedule.isBlank()) false
-                        else v.routeSchedule.contains(todayDayShort, ignoreCase = true) || v.routeSchedule.contains("Daily", ignoreCase = true)
+                if (!isTablet) {
+                    val navContainerColor = if (isDarkTheme) {
+                        androidx.compose.ui.graphics.Color(0xFF1B1E1C)
+                    } else {
+                        MaterialTheme.colorScheme.surface
                     }
-                }
 
-                NavigationBar(
-                    containerColor = navContainerColor
-                ) {
-                    val items = listOf(
-                        TabScreen.Search,
-                        TabScreen.Events,
-                        TabScreen.Credit,
-                        TabScreen.Restock,
-                        TabScreen.Info
-                    )
-                    items.forEach { screen ->
-                        NavigationBarItem(
-                            icon = {
-                                if (screen == TabScreen.Info && upcomingVendorCount > 0) {
-                                    BadgedBox(
-                                        badge = { Badge { Text(upcomingVendorCount.toString()) } }
-                                    ) {
-                                        Icon(screen.icon, contentDescription = screen.title)
-                                    }
-                                } else {
-                                    Icon(screen.icon, contentDescription = screen.title)
-                                }
-                            },
-                            label = { Text(screen.title) },
-                            selected = currentTab == screen,
-                            onClick = {
-                                if (screen == TabScreen.Settings) {
-                                    if (settings.pinOnSettingsOpeningEnabled && currentTab != TabScreen.Settings) {
-                                        showSettingsPinPrompt = true
-                                    } else {
-                                        activeSettingsDetailView = null
-                                        currentTab = TabScreen.Settings
-                                    }
-                                } else {
-                                    currentTab = screen
-                                }
-                            }
+                    val todayDayShort = remember { java.text.SimpleDateFormat("E", java.util.Locale.ENGLISH).format(java.util.Date()) }
+                    val upcomingVendorCount = remember(vendors, todayDayShort) {
+                        vendors.count { v ->
+                            if (!v.isTruckPanel) false
+                            else if (v.routeScheduleType == "DAILY") true
+                            else if (v.routeScheduleType == "SPECIFIC_DAYS" && v.routeSchedule.isBlank()) false
+                            else v.routeSchedule.contains(todayDayShort, ignoreCase = true) || v.routeSchedule.contains("Daily", ignoreCase = true)
+                        }
+                    }
+
+                    val posBadgeCount = posCartItems.sumOf { it.quantity }
+
+                    NavigationBar(
+                        containerColor = navContainerColor
+                    ) {
+                        val items = listOf(
+                            TabScreen.Search,
+                            TabScreen.Pos,
+                            TabScreen.Events,
+                            TabScreen.Credit,
+                            TabScreen.Restock,
+                            TabScreen.Info
                         )
+                        items.forEach { screen ->
+                            NavigationBarItem(
+                                icon = {
+                                    when {
+                                        screen == TabScreen.Info && upcomingVendorCount > 0 -> {
+                                            BadgedBox(badge = { Badge { Text(upcomingVendorCount.toString()) } }) {
+                                                Icon(screen.icon, contentDescription = screen.title)
+                                            }
+                                        }
+                                        screen == TabScreen.Pos && posBadgeCount > 0 -> {
+                                            BadgedBox(badge = { Badge { Text(posBadgeCount.toString()) } }) {
+                                                Icon(screen.icon, contentDescription = screen.title)
+                                            }
+                                        }
+                                        else -> {
+                                            Icon(screen.icon, contentDescription = screen.title)
+                                        }
+                                    }
+                                },
+                                label = { Text(screen.title, maxLines = 1) },
+                                selected = currentTab == screen,
+                                onClick = { currentTab = screen }
+                            )
+                        }
                     }
                 }
             }
         ) { innerPadding ->
-            Box(
+            val navItems = remember {
+                listOf(
+                    TabScreen.Search,
+                    TabScreen.Pos,
+                    TabScreen.Events,
+                    TabScreen.Credit,
+                    TabScreen.Restock,
+                    TabScreen.Info
+                )
+            }
+            val todayDayShort = remember { java.text.SimpleDateFormat("E", java.util.Locale.ENGLISH).format(java.util.Date()) }
+            val upcomingVendorCount = remember(vendors, todayDayShort) {
+                vendors.count { v ->
+                    if (!v.isTruckPanel) false
+                    else if (v.routeScheduleType == "DAILY") true
+                    else if (v.routeScheduleType == "SPECIFIC_DAYS" && v.routeSchedule.isBlank()) false
+                    else v.routeSchedule.contains(todayDayShort, ignoreCase = true) || v.routeSchedule.contains("Daily", ignoreCase = true)
+                }
+            }
+            val posBadgeCount = posCartItems.sumOf { it.quantity }
+
+            Row(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
+                if (isTablet) {
+                    NavigationRail(
+                        containerColor = if (isDarkTheme) {
+                            androidx.compose.ui.graphics.Color(0xFF1B1E1C)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        }
+                    ) {
+                        navItems.forEach { screen ->
+                            NavigationRailItem(
+                                selected = currentTab == screen,
+                                onClick = { currentTab = screen },
+                                icon = {
+                                    when {
+                                        screen == TabScreen.Info && upcomingVendorCount > 0 -> {
+                                            BadgedBox(badge = { Badge { Text(upcomingVendorCount.toString()) } }) {
+                                                Icon(screen.icon, contentDescription = screen.title)
+                                            }
+                                        }
+                                        screen == TabScreen.Pos && posBadgeCount > 0 -> {
+                                            BadgedBox(badge = { Badge { Text(posBadgeCount.toString()) } }) {
+                                                Icon(screen.icon, contentDescription = screen.title)
+                                            }
+                                        }
+                                        else -> Icon(screen.icon, contentDescription = screen.title)
+                                    }
+                                },
+                                label = { Text(screen.title) }
+                            )
+                        }
+                    }
+                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                 when (currentTab) {
                     TabScreen.Search -> SearchScreen(
                         products = products,
@@ -620,6 +732,61 @@ class MainActivity : ComponentActivity() {
                             lifecycleScope.launch {
                                 db.restockItemDao().insertRestockItem(restockItem)
                             }
+                        },
+                        onAddToPosCart = { product ->
+                            addProductToPosCart(product)
+                            Toast.makeText(context, "Added ${product.name} to POS cart", Toast.LENGTH_SHORT).show()
+                        },
+                        onLinkBarcodeToProduct = linkBarcodeToProduct,
+                        onRequestAddNewProductWithBarcode = { code ->
+                            barcodeForNewProduct = code
+                        }
+                    )
+                    TabScreen.Pos -> PosScreen(
+                        products = products,
+                        productGroups = productGroups,
+                        heldCarts = heldCarts,
+                        cartItems = posCartItems,
+                        onCartItemsChange = { posCartItems = it },
+                        onHoldCart = { label, items ->
+                            lifecycleScope.launch {
+                                val cart = HeldCartEntity(
+                                    label = label,
+                                    itemsJson = serializeCartItems(items),
+                                    totalAmount = items.sumOf { it.lineTotal },
+                                    itemCount = items.sumOf { it.quantity }
+                                )
+                                db.heldCartDao().insertHeldCart(cart)
+                                Toast.makeText(context, "Saved cart \"$label\" for later", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onResumeHeldCart = { held ->
+                            posCartItems = deserializeCartItems(held.itemsJson)
+                            lifecycleScope.launch {
+                                db.heldCartDao().deleteHeldCartById(held.id)
+                            }
+                        },
+                        onDeleteHeldCart = { held ->
+                            lifecycleScope.launch {
+                                db.heldCartDao().deleteHeldCart(held)
+                            }
+                        },
+                        onCompleteSale = { items, total, tendered, change ->
+                            lifecycleScope.launch {
+                                val activeCashier = cashiers.firstOrNull()
+                                db.auditLogDao().insertAuditLog(
+                                    AuditLogEntity(
+                                        cashierId = activeCashier?.id ?: "pos",
+                                        cashierName = activeCashier?.name ?: "Cashier",
+                                        actionType = "POS_SALE",
+                                        description = "POS sale of ${items.sumOf { it.quantity }} items (Total: ₱${total.roundToInt()}, Cash: ₱${tendered.roundToInt()}, Change: ₱${change.roundToInt()})"
+                                    )
+                                )
+                            }
+                        },
+                        onLinkBarcodeToProduct = linkBarcodeToProduct,
+                        onRequestAddNewProductWithBarcode = { code ->
+                            barcodeForNewProduct = code
                         }
                     )
                     TabScreen.Events -> EventsScreen(
@@ -873,10 +1040,11 @@ class MainActivity : ComponentActivity() {
 
                                 val oldProducts = db.productDao().getAllProducts().filter { it.groupId == group.id }
                                 val oldProductMap = oldProducts.associateBy { it.comboKey }
+                                val matchedOldIds = oldProductMap.values.map { it.id }.toSet()
 
                                 oldProducts.forEach { old ->
                                     val newItem = generatedItems.find { it.comboKey == old.comboKey }
-                                    if (newItem != null) {
+                                    if (newItem != null && old.id in matchedOldIds) {
                                         val priceDiff = newItem.sellingPrice - old.sellingPrice
                                         if (kotlin.math.abs(priceDiff) >= 0.01) {
                                             db.priceHistoryDao().insertPriceHistory(
@@ -1081,10 +1249,45 @@ class MainActivity : ComponentActivity() {
                                     onToggleDarkTheme(prefs.getBoolean("dark_theme_enabled", false))
                                 }
                             }
-                        }
+                        },
+                        onLinkBarcodeToProduct = linkBarcodeToProduct
                     )
                 }
+                }
             }
+        }
+
+        // Quick Add Product Dialog opened from QR scan in Search or POS
+        barcodeForNewProduct?.let { code ->
+            AddProductDialog(
+                initialBarcode = code,
+                cashiers = cashiers,
+                categories = categories,
+                brands = brands,
+                units = units,
+                containers = containers,
+                wholesaleUnits = wholesaleUnits,
+                vendors = vendors,
+                onDismiss = { barcodeForNewProduct = null },
+                onSaveGroup = { group, generatedItems, cashier, isDiffSize ->
+                    lifecycleScope.launch {
+                        db.productGroupDao().insertGroup(group)
+                        db.productDao().deleteProductsByGroupId(group.id)
+                        db.productDao().insertProducts(generatedItems)
+                        db.auditLogDao().insertAuditLog(
+                            AuditLogEntity(
+                                cashierId = cashier.id,
+                                cashierName = cashier.name,
+                                actionType = "SAVE_PRODUCT_GROUP",
+                                description = "Added product group '${group.baseName}' via QR scan ($code)"
+                            )
+                        )
+                    }
+                    if (!isDiffSize) {
+                        barcodeForNewProduct = null
+                    }
+                }
+            )
         }
     }
 }
